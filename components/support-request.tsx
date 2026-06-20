@@ -65,10 +65,34 @@ export function SupportRequest({ onClose }: SupportRequestProps) {
     setStep("details")
   }
 
-  const handleSubmit = () => {
-    // In a real app, this would send the request to an API
+  const handleSubmit = async () => {
+  try {
+    const response = await fetch(
+      "http://127.0.0.1:8000/support-messages/",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          category: selectedReason,
+          message: message || null,
+        }),
+      }
+    )
+
+    if (!response.ok) {
+      console.error(await response.text())
+      throw new Error("Could not send support request")
+    }
+
     setStep("submitted")
+
+  } catch (error) {
+    console.error(error)
+    alert("Could not send support request")
   }
+}
 
   const handleBack = () => {
     if (step === "details") {

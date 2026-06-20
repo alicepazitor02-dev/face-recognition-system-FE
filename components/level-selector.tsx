@@ -13,6 +13,7 @@ export interface BuildingLevel {
 }
 
 export interface IdentifiedUser {
+  id: number,
   name: string
   role?: string
   department?: string
@@ -131,6 +132,7 @@ interface LevelConfirmationProps {
   selectedLevel: BuildingLevel
   onConfirm: () => void
   onBack: () => void
+  onCancel: () => void
 }
 
 export function LevelConfirmation({ user, selectedLevel, onConfirm, onBack }: LevelConfirmationProps) {
@@ -170,3 +172,7 @@ export function LevelConfirmation({ user, selectedLevel, onConfirm, onBack }: Le
     </div>
   )
 }
+
+
+
+

@@ -12,7 +12,8 @@ import {
 } from "@/components/level-selector"
 import { SecurityAlert } from "@/components/security-alert"
 import { SupportRequest } from "@/components/support-request"
-import { fetchAccessLevels } from "@/api/level_access_API"
+import { fetchAccessLevels, requestSelectedFloor } from "@/api/level_access_API"
+import CancelledScreen from "@/components/cancelled-screen"
 
 type IdentificationResult = {
   matched: boolean
@@ -84,6 +85,7 @@ type AppState =
   | "idle"
   | "scanning"
   | "level-select"
+  | "cancelled"
   | "confirmed"
   | "unrecognized"
   | "support"
@@ -128,7 +130,7 @@ export default function FaceRecognitionApp() {
         try{
           const rawLevels = await fetchAccessLevels(Number(result.user_id))
           accessLvls = rawLevels.map((level: any) => ({
-          id: String(level.id),
+          id: Number(level.id),
           name: level.floor_name,
           floor: level.floor_number,
           description: level.rooms,
@@ -140,6 +142,7 @@ export default function FaceRecognitionApp() {
             
 
         const user: IdentifiedUser = {
+          id: result.user_id,
           name: result.name,
           distance: result.distance,
           accessLevels: accessLvls,
@@ -192,9 +195,12 @@ export default function FaceRecognitionApp() {
 
   const handleSelectLevel = async(level: BuildingLevel) => {
 
-    await fetch(`http://127.0.0.1:8000/elevator_hw/go/${level.floor}`, { method: "POST",
+    if(!identifiedUser) return;
+     await requestSelectedFloor(
+        identifiedUser.id,
+        parseInt(level.id)
+    );
 
-     })
     setSelectedLevel(level)
     setAppState("confirmed")
   }
@@ -202,6 +208,23 @@ export default function FaceRecognitionApp() {
   const handleConfirmEntry = () => {
     resetFlow()
   }
+
+  
+
+  const handleUserCancelled = () => {
+  fetch("http://127.0.0.1:8000/access-requests/cancelled", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      user_id: identifiedUser?.id,
+    }),
+  }).catch(console.error);
+
+  setAppState("cancelled");
+};
+
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
@@ -262,10 +285,20 @@ export default function FaceRecognitionApp() {
               <LevelSelector
                 user={identifiedUser}
                 onSelectLevel={handleSelectLevel}
-                onCancel={resetFlow}
+                onCancel={handleUserCancelled}
               />
             </div>
           )}
+
+          {appState === "cancelled" && identifiedUser && (
+  <div className="absolute inset-0 bg-background overflow-hidden">
+    <CancelledScreen
+      user={identifiedUser}
+      onDone={resetFlow}
+    />
+  </div>
+)}
+
 
           {appState === "confirmed" && identifiedUser && selectedLevel && (
             <div className="absolute inset-0 bg-background overflow-hidden">
@@ -274,6 +307,7 @@ export default function FaceRecognitionApp() {
                 selectedLevel={selectedLevel}
                 onConfirm={handleConfirmEntry}
                 onBack={() => setAppState("level-select")}
+                onCancel={() => setAppState("cancelled")}
               />
             </div>
           )}
